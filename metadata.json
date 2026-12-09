@@ -1,0 +1,6 @@
+{
+  "name": "AI Motion Content Factory",
+  "description": "Self-hosted AI video script & storyboard studio powered by Gemini and a local SQLite database (data/content_studio.db) with direct local Linux renderer worker APIs—no cloud project required.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
