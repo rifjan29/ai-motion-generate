@@ -2,6 +2,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createApp } from './createApp.js';
 import { JsonStudioDb } from './jsonFallbackDb.js';
 
+export const maxDuration = 60;
+
 let cachedApp: ReturnType<typeof createApp> | null = null;
 
 function getApp() {
