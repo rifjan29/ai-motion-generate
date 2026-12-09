@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createApp } from './createApp';
-import { LocalStudioDb } from './localDb';
-import vercelHandler from '../api/index';
-import { STARTER_TEMPLATES } from '../src/shared/starterTemplates';
-import { CONTENT_QUEUE_COLUMNS } from '../src/shared/types';
-import { toContentQueueRow } from '../src/shared/scriptLogic';
-import type { FetchLike } from './appsScriptBridge';
+import { createApp } from './createApp.js';
+import { LocalStudioDb } from './localDb.js';
+import { JsonStudioDb } from './jsonFallbackDb.js';
+import vercelHandler from './vercelEntry.js';
+import { STARTER_TEMPLATES } from '../src/shared/starterTemplates.js';
+import { CONTENT_QUEUE_COLUMNS } from '../src/shared/types.js';
+import { toContentQueueRow } from '../src/shared/scriptLogic.js';
+import type { FetchLike } from './appsScriptBridge.js';
 
 const TEST_SHEET_URL =
   'https://script.google.com/macros/s/AKfycbzVercelIntegrationTest1234567890/exec';
@@ -150,3 +151,46 @@ test('All core /api/* endpoints respond cleanly (zero 404s) and support sheet co
     db.close();
   }
 });
+
+test('JsonStudioDb serverless fallback serves /api/settings, /api/scripts, and /api/queue with zero native SQLite dependency', async () => {
+  const db = new JsonStudioDb(':memory:');
+  const app = createApp({ db, autoHydrateFromSheet: false });
+
+  try {
+    await withServer(app, async (baseUrl) => {
+      const [settingsRes, scriptsRes, queueRes] = await Promise.all([
+        fetch(`${baseUrl}/api/settings`),
+        fetch(`${baseUrl}/api/scripts`),
+        fetch(`${baseUrl}/api/queue`),
+      ]);
+      assert.equal(settingsRes.status, 200);
+      assert.equal(scriptsRes.status, 200);
+      assert.equal(queueRes.status, 200);
+
+      const scriptsJson = await scriptsRes.json();
+      assert.equal(scriptsJson.scripts.length, 1);
+
+      const newScript = {
+        ...STARTER_TEMPLATES[0],
+        content_id: 'SCR-JSON-FALLBACK-01',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        created_by: 'Vercel Tester',
+        synced_to_sheet: false,
+      };
+      const postRes = await fetch(`${baseUrl}/api/queue`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ script: newScript }),
+      });
+      assert.equal(postRes.status, 201);
+
+      const afterQueue = await (await fetch(`${baseUrl}/api/queue`)).json();
+      assert.equal(afterQueue.rows.length, 1);
+      assert.equal(afterQueue.rows[0].content_id, 'SCR-JSON-FALLBACK-01');
+    });
+  } finally {
+    db.close();
+  }
+});
+

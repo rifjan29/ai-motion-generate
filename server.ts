@@ -3,8 +3,8 @@ import http from 'node:http';
 import path from 'node:path';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
-import { createApp } from './server/createApp';
-import { getLocalStudioDb } from './server/localDb';
+import { createApp } from './server/createApp.js';
+import { getLocalStudioDb } from './server/localDb.js';
 
 export { createApp };
 

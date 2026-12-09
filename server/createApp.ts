@@ -4,21 +4,18 @@ import {
   CONTENT_CATEGORIES,
   MOTION_STYLES,
   type MotionStyle,
-} from '../src/shared/types';
+} from '../src/shared/types.js';
 import {
   isSafeContentId,
   normalizeAppsScriptWebAppUrl,
   queueRowsToCsv,
   queueRowToScriptRecord,
   validateScriptForQueue,
-} from '../src/shared/scriptLogic';
-import { generateVideoScript, regenerateStoryboardScene } from './geminiService';
-import { createRateLimiter } from './rateLimiter';
-import {
-  getLocalStudioDb,
-  LocalDbError,
-  type LocalStudioDb,
-} from './localDb';
+} from '../src/shared/scriptLogic.js';
+import { generateVideoScript, regenerateStoryboardScene } from './geminiService.js';
+import { createRateLimiter } from './rateLimiter.js';
+import { JsonStudioDb } from './jsonFallbackDb.js';
+import { LocalDbError, type StudioDb } from './storageTypes.js';
 import {
   appendSheetQueueRow,
   AppsScriptBridgeError,
@@ -27,7 +24,7 @@ import {
   pingAppsScript,
   updateSheetPendingRow,
   type FetchLike,
-} from './appsScriptBridge';
+} from './appsScriptBridge.js';
 
 const generateScriptSchema = z
   .object({
@@ -73,7 +70,7 @@ function getHeaderSheetUrl(req?: Request): string {
   return raw ? normalizeAppsScriptWebAppUrl(raw) : '';
 }
 
-function resolveSheetWebAppUrl(db: LocalStudioDb, req?: Request): string {
+function resolveSheetWebAppUrl(db: StudioDb, req?: Request): string {
   const fromBody = typeof req?.body?.webAppUrl === 'string' ? req.body.webAppUrl.trim() : '';
   const fromHeader =
     typeof req?.headers?.['x-sheets-webapp-url'] === 'string'
@@ -90,13 +87,13 @@ function resolveSheetWebAppUrl(db: LocalStudioDb, req?: Request): string {
 }
 
 export interface CreateAppOptions {
-  db?: LocalStudioDb;
+  db?: StudioDb;
   fetchImpl?: FetchLike;
   autoHydrateFromSheet?: boolean;
 }
 
 export function createApp(options?: CreateAppOptions) {
-  const db = options?.db ?? getLocalStudioDb();
+  const db = options?.db ?? new JsonStudioDb();
   const fetchImpl = options?.fetchImpl ?? fetch;
   const shouldAutoHydrate = options?.autoHydrateFromSheet ?? Boolean(process.env.VERCEL);
 

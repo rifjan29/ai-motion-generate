@@ -1,6 +1,6 @@
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import {
   CONTENT_CATEGORIES,
   MOTION_STYLES,
@@ -11,7 +11,7 @@ import {
   type QueueRow,
   type ScriptRecord,
   type StoryboardScene,
-} from '../src/shared/types';
+} from '../src/shared/types.js';
 import {
   canWebDeleteRow,
   canWebEditRow,
@@ -21,16 +21,40 @@ import {
   parseStoryboardJson,
   queueRowToScriptRecord,
   validateScriptForQueue,
-} from '../src/shared/scriptLogic';
-import { STARTER_TEMPLATES } from '../src/shared/starterTemplates';
+} from '../src/shared/scriptLogic.js';
+import { STARTER_TEMPLATES } from '../src/shared/starterTemplates.js';
+import { JsonStudioDb } from './jsonFallbackDb.js';
+import { LocalDbError, type StudioDb } from './storageTypes.js';
 
-export class LocalDbError extends Error {
-  statusCode: number;
-  constructor(message: string, statusCode = 400) {
-    super(message);
-    this.name = 'LocalDbError';
-    this.statusCode = statusCode;
+export { LocalDbError, type StudioDb };
+
+interface SqliteStatementLike {
+  get(...params: unknown[]): unknown;
+  all(...params: unknown[]): unknown[];
+  run(...params: unknown[]): { changes: number | bigint };
+}
+
+interface DatabaseSyncLike {
+  exec(sql: string): void;
+  prepare(sql: string): SqliteStatementLike;
+  close(): void;
+}
+
+interface NodeSqliteModuleLike {
+  DatabaseSync: new (location: string) => DatabaseSyncLike;
+}
+
+function loadNodeSqlite(): NodeSqliteModuleLike | null {
+  try {
+    const req = createRequire(import.meta.url);
+    const mod = req('node:sqlite') as NodeSqliteModuleLike;
+    if (mod && typeof mod.DatabaseSync === 'function') {
+      return mod;
+    }
+  } catch {
+    // node:sqlite is unavailable in this Node.js runtime
   }
+  return null;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -99,12 +123,20 @@ export function resolveDatabasePath(
   return raw || path.resolve(process.cwd(), 'data', 'content_studio.db');
 }
 
-export class LocalStudioDb {
+export class LocalStudioDb implements StudioDb {
   readonly dbPath: string;
-  private readonly db: DatabaseSync;
+  private readonly db: DatabaseSyncLike;
   private explicitlyDisconnectedSheet = false;
 
   constructor(dbPath?: string) {
+    const sqliteMod = loadNodeSqlite();
+    if (!sqliteMod) {
+      throw new LocalDbError(
+        'Native node:sqlite is not available in this Node.js runtime.',
+        500
+      );
+    }
+
     const resolved = resolveDatabasePath(dbPath);
     this.dbPath = resolved;
 
@@ -115,7 +147,7 @@ export class LocalStudioDb {
       }
     }
 
-    this.db = new DatabaseSync(resolved);
+    this.db = new sqliteMod.DatabaseSync(resolved);
     this.initSchema();
   }
 
@@ -913,11 +945,20 @@ export class LocalStudioDb {
   }
 }
 
-let singletonDb: LocalStudioDb | null = null;
+let singletonDb: StudioDb | null = null;
 
-export function getLocalStudioDb(): LocalStudioDb {
+export function getLocalStudioDb(): StudioDb {
   if (!singletonDb) {
-    singletonDb = new LocalStudioDb();
+    if (process.env.VERCEL) {
+      // On Vercel serverless, prefer zero-native-dependency /tmp JSON store backed by Google Sheets
+      singletonDb = new JsonStudioDb();
+    } else {
+      try {
+        singletonDb = new LocalStudioDb();
+      } catch {
+        singletonDb = new JsonStudioDb();
+      }
+    }
   }
   return singletonDb;
 }

@@ -1,5 +1,5 @@
-import type { ScriptRecord } from './types';
-import { rebalanceSceneTimings } from './scriptLogic';
+import type { ScriptRecord } from './types.js';
+import { rebalanceSceneTimings } from './scriptLogic.js';
 
 /**
  * Two read-only built-in starter templates (Indonesian, 60s YouTube Shorts, Mixed Motion Graphics)
