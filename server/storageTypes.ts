@@ -3,7 +3,7 @@ import type {
   LocalDbInfo,
   QueueRow,
   ScriptRecord,
-} from '../src/shared/types.js';
+} from '../src/shared/types';
 
 export class LocalDbError extends Error {
   statusCode: number;

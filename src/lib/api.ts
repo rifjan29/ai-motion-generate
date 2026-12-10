@@ -1,18 +1,33 @@
 import type {
   AppSettings,
-  LocalDbInfo,
   MotionStyle,
-  QueueRow,
   ScriptRecord,
-  SheetConnectionInfo,
-  SheetSyncSummary,
   StoryboardScene,
 } from '../shared/types';
+import {
+  connectSheetAction,
+  deleteQueueRowAction,
+  deleteScriptAction,
+  disconnectSheetAction,
+  generateScriptAction,
+  getDbInfoAction,
+  getQueueAction,
+  getSettingsAction,
+  listScriptsAction,
+  regenerateSceneAction,
+  saveScriptAction,
+  saveToQueueAction,
+  syncSheetsAction,
+  updateQueueRowAction,
+  updateSettingsAction,
+  type ActionResult,
+} from '../app/actions';
 
 const SHEETS_URL_CACHE_KEY = 'content_script_ai_sheets_url_v1';
 
 export function getCachedSheetsWebAppUrl(): string {
   try {
+    if (typeof window === 'undefined') return '';
     return window.localStorage.getItem(SHEETS_URL_CACHE_KEY)?.trim() || '';
   } catch {
     return '';
@@ -21,6 +36,7 @@ export function getCachedSheetsWebAppUrl(): string {
 
 export function setCachedSheetsWebAppUrl(url: string): void {
   try {
+    if (typeof window === 'undefined') return;
     const clean = url.trim();
     if (clean) {
       window.localStorage.setItem(SHEETS_URL_CACHE_KEY, clean);
@@ -32,107 +48,39 @@ export function setCachedSheetsWebAppUrl(url: string): void {
   }
 }
 
-async function apiJson<T>(url: string, options?: RequestInit): Promise<T> {
-  const cachedSheetUrl = getCachedSheetsWebAppUrl();
-  const extraHeaders: Record<string, string> = {};
-  if (cachedSheetUrl) {
-    extraHeaders['X-Sheets-WebApp-Url'] = cachedSheetUrl;
+async function unwrapAction<T>(promise: Promise<ActionResult<T>>): Promise<T> {
+  const result = await promise;
+  if ('error' in result) {
+    throw new Error(result.error || 'Server action failed.');
   }
-
-  const res = await fetch(url, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...extraHeaders,
-      ...(options?.headers || {}),
-    },
-  });
-
-  if (res.status === 204) {
-    return {} as T;
-  }
-
-  const contentType = res.headers.get('content-type') || '';
-  const text = await res.text();
-  let data: any = null;
-  if (text) {
-    try {
-      data = JSON.parse(text);
-    } catch {
-      data = null;
-    }
-  }
-
-  if (!res.ok) {
-    const message = data?.details || data?.error || `Request failed (${res.status})`;
-    throw new Error(message);
-  }
-
-  if (data === null || (!contentType.includes('application/json') && typeof data !== 'object')) {
-    throw new Error('Server returned an unexpected non-JSON response. Please retry in a moment.');
-  }
-
-  return data as T;
+  return result.data;
 }
 
 export const studioApi = {
-  getDbInfo: () => apiJson<{ info: LocalDbInfo }>('/api/db/info'),
+  getDbInfo: () => unwrapAction(getDbInfoAction()),
 
-  getSettings: () => apiJson<{ settings: AppSettings }>('/api/settings'),
+  getSettings: () => unwrapAction(getSettingsAction(getCachedSheetsWebAppUrl())),
 
-  updateSettings: (patch: Partial<AppSettings>) =>
-    apiJson<{ settings: AppSettings }>('/api/settings', {
-      method: 'PUT',
-      body: JSON.stringify(patch),
-    }),
+  updateSettings: (patch: Partial<AppSettings>) => unwrapAction(updateSettingsAction(patch)),
 
-  connectSheet: (webAppUrl: string) =>
-    apiJson<{ connection: SheetConnectionInfo; settings: AppSettings }>('/api/sheets/connect', {
-      method: 'POST',
-      body: JSON.stringify({ webAppUrl }),
-    }),
+  connectSheet: (webAppUrl: string) => unwrapAction(connectSheetAction(webAppUrl)),
 
-  disconnectSheet: () =>
-    apiJson<{ ok: boolean; settings: AppSettings }>('/api/sheets/disconnect', {
-      method: 'POST',
-    }),
+  disconnectSheet: () => unwrapAction(disconnectSheetAction()),
 
   syncSheets: (webAppUrl?: string) =>
-    apiJson<{
-      summary: SheetSyncSummary;
-      rows: QueueRow[];
-      scripts: ScriptRecord[];
-      info: LocalDbInfo;
-      settings: AppSettings;
-    }>('/api/sheets/sync', {
-      method: 'POST',
-      body: JSON.stringify(webAppUrl ? { webAppUrl } : {}),
-    }),
+    unwrapAction(syncSheetsAction(webAppUrl || getCachedSheetsWebAppUrl())),
 
-  listScripts: () =>
-    apiJson<{ scripts: ScriptRecord[]; fetchedAt: string }>('/api/scripts'),
+  listScripts: () => unwrapAction(listScriptsAction(getCachedSheetsWebAppUrl())),
 
-  saveScript: (script: ScriptRecord) =>
-    apiJson<{ script: ScriptRecord; info: LocalDbInfo }>('/api/scripts', {
-      method: 'POST',
-      body: JSON.stringify({ script }),
-    }),
+  saveScript: (script: ScriptRecord) => unwrapAction(saveScriptAction(script)),
 
-  deleteScript: (contentId: string) =>
-    apiJson<{ ok: boolean; deletedContentId: string; info: LocalDbInfo }>(
-      `/api/scripts/${encodeURIComponent(contentId)}`,
-      { method: 'DELETE' }
-    ),
+  deleteScript: (contentId: string) => unwrapAction(deleteScriptAction(contentId)),
 
   generateScript: (payload: {
     title: string;
     description?: string;
     createdBy?: string;
-  }) =>
-    apiJson<{ script: ScriptRecord; info: LocalDbInfo }>('/api/ai/generate-script', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  }) => unwrapAction(generateScriptAction(payload)),
 
   regenerateScene: (payload: {
     topic: string;
@@ -140,52 +88,16 @@ export const studioApi = {
     motionStyle: MotionStyle;
     scene: StoryboardScene;
     instruction?: string;
-  }) =>
-    apiJson<{ scene: StoryboardScene }>('/api/ai/regenerate-scene', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  }) => unwrapAction(regenerateSceneAction(payload)),
 
-  getQueue: () =>
-    apiJson<{
-      rows: QueueRow[];
-      info: LocalDbInfo;
-      fetchedAt: string;
-    }>('/api/queue'),
+  getQueue: () => unwrapAction(getQueueAction(getCachedSheetsWebAppUrl())),
 
   saveToQueue: (script: ScriptRecord) =>
-    apiJson<{
-      ok: boolean;
-      row: QueueRow;
-      syncedAt: string;
-      sheetSynced?: boolean;
-      sheetWarning?: string;
-      info: LocalDbInfo;
-    }>('/api/queue', {
-      method: 'POST',
-      body: JSON.stringify({ script }),
-    }),
+    unwrapAction(saveToQueueAction(script, getCachedSheetsWebAppUrl())),
 
   updateQueueRow: (contentId: string, script: ScriptRecord) =>
-    apiJson<{
-      ok: boolean;
-      row: QueueRow;
-      sheetSynced?: boolean;
-      sheetWarning?: string;
-      info: LocalDbInfo;
-    }>(`/api/queue/${encodeURIComponent(contentId)}`, {
-      method: 'PUT',
-      body: JSON.stringify({ script }),
-    }),
+    unwrapAction(updateQueueRowAction(contentId, script, getCachedSheetsWebAppUrl())),
 
   deleteQueueRow: (contentId: string) =>
-    apiJson<{
-      ok: boolean;
-      deletedContentId: string;
-      sheetSynced?: boolean;
-      sheetWarning?: string;
-      info: LocalDbInfo;
-    }>(`/api/queue/${encodeURIComponent(contentId)}`, {
-      method: 'DELETE',
-    }),
+    unwrapAction(deleteQueueRowAction(contentId, getCachedSheetsWebAppUrl())),
 };

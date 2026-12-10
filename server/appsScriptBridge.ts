@@ -4,7 +4,7 @@ import {
   type QueueRow,
   type ScriptRecord,
   type SheetConnectionInfo,
-} from '../src/shared/types.js';
+} from '../src/shared/types';
 import {
   isAllowedAppsScriptRedirectUrl,
   isValidAppsScriptWebAppUrl,
@@ -13,7 +13,7 @@ import {
   toContentQueueEditableSlice,
   toContentQueueRow,
   validateScriptForQueue,
-} from '../src/shared/scriptLogic.js';
+} from '../src/shared/scriptLogic';
 
 export type FetchLike = typeof fetch;
 

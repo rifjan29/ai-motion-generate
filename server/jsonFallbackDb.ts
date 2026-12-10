@@ -10,7 +10,7 @@ import {
   type QueueRow,
   type ScriptRecord,
   type StoryboardScene,
-} from '../src/shared/types.js';
+} from '../src/shared/types';
 import {
   canWebDeleteRow,
   canWebEditRow,
@@ -20,9 +20,9 @@ import {
   parseStoryboardJson,
   queueRowToScriptRecord,
   validateScriptForQueue,
-} from '../src/shared/scriptLogic.js';
-import { STARTER_TEMPLATES } from '../src/shared/starterTemplates.js';
-import { LocalDbError, type StudioDb } from './storageTypes.js';
+} from '../src/shared/scriptLogic';
+import { STARTER_TEMPLATES } from '../src/shared/starterTemplates';
+import { LocalDbError, type StudioDb } from './storageTypes';
 
 interface PersistedJsonState {
   nextQueueId: number;

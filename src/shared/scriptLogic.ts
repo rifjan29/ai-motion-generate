@@ -8,7 +8,7 @@ import {
   type QueueRow,
   type ScriptRecord,
   type StoryboardScene,
-} from './types.js';
+} from './types';
 
 export function isSafeContentId(value: string): boolean {
   return /^[a-zA-Z0-9_-]{3,80}$/.test(value.trim());

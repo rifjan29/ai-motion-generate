@@ -6,8 +6,8 @@ import {
   type MotionStyle,
   type ScriptRecord,
   type StoryboardScene,
-} from '../src/shared/types.js';
-import { generateUniqueContentId, rebalanceSceneTimings } from '../src/shared/scriptLogic.js';
+} from '../src/shared/types';
+import { generateUniqueContentId, rebalanceSceneTimings } from '../src/shared/scriptLogic';
 
 const MODEL_NAME = 'gemini-4-hydrogen';
 

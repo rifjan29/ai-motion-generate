@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -20,17 +22,18 @@ import { setCachedSheetsWebAppUrl, studioApi } from './lib/api';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
-import { OverviewDashboard } from './pages/OverviewDashboard';
-import { ContentGeneratorPage } from './pages/ContentGeneratorPage';
-import { ScriptStudioPage } from './pages/ScriptStudioPage';
-import { ContentQueuePage } from './pages/ContentQueuePage';
-import { GoogleSheetsPage } from './pages/GoogleSheetsPage';
-import { LocalDatabasePage } from './pages/LocalDatabasePage';
-import { AutomationSettingsPage } from './pages/AutomationSettingsPage';
+import { OverviewDashboard } from './views/OverviewDashboard';
+import { ContentGeneratorPage } from './views/ContentGeneratorPage';
+import { ScriptStudioPage } from './views/ScriptStudioPage';
+import { ContentQueuePage } from './views/ContentQueuePage';
+import { GoogleSheetsPage } from './views/GoogleSheetsPage';
+import { LocalDatabasePage } from './views/LocalDatabasePage';
+import { AutomationSettingsPage } from './views/AutomationSettingsPage';
 
 const THEME_STORAGE_KEY = 'content_script_ai_theme_v1';
 
 function loadInitialTheme(): 'light' | 'dark' {
+  if (typeof window === 'undefined') return 'light';
   try {
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (saved === 'dark' || saved === 'light') return saved;
@@ -53,15 +56,22 @@ const FALLBACK_SETTINGS: AppSettings = {
   defaultTone: 'Informatif, padat, dan menarik',
   targetPlatform: 'YouTube Shorts',
   resolution: '1080x1920',
-  updatedAt: new Date().toISOString(),
+  updatedAt: '',
 };
 
 function ScriptGeneratorWorkspace() {
   const [activePage, setActivePage] = useState<NavPageId>('generator');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => loadInitialTheme());
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [themeHydrated, setThemeHydrated] = useState(false);
 
   useEffect(() => {
+    setTheme(loadInitialTheme());
+    setThemeHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!themeHydrated) return;
     const root = document.documentElement;
     root.classList.toggle('dark', theme === 'dark');
     try {
@@ -69,7 +79,7 @@ function ScriptGeneratorWorkspace() {
     } catch {
       // Ignore storage errors
     }
-  }, [theme]);
+  }, [theme, themeHydrated]);
 
   const [settings, setSettings] = useState<AppSettings>(FALLBACK_SETTINGS);
   const [savedScripts, setSavedScripts] = useState<ScriptRecord[]>([]);

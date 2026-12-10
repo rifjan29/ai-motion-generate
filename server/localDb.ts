@@ -11,7 +11,7 @@ import {
   type QueueRow,
   type ScriptRecord,
   type StoryboardScene,
-} from '../src/shared/types.js';
+} from '../src/shared/types';
 import {
   canWebDeleteRow,
   canWebEditRow,
@@ -21,10 +21,10 @@ import {
   parseStoryboardJson,
   queueRowToScriptRecord,
   validateScriptForQueue,
-} from '../src/shared/scriptLogic.js';
-import { STARTER_TEMPLATES } from '../src/shared/starterTemplates.js';
-import { JsonStudioDb } from './jsonFallbackDb.js';
-import { LocalDbError, type StudioDb } from './storageTypes.js';
+} from '../src/shared/scriptLogic';
+import { STARTER_TEMPLATES } from '../src/shared/starterTemplates';
+import { JsonStudioDb } from './jsonFallbackDb';
+import { LocalDbError, type StudioDb } from './storageTypes';
 
 export { LocalDbError, type StudioDb };
 
@@ -47,7 +47,8 @@ interface NodeSqliteModuleLike {
 function loadNodeSqlite(): NodeSqliteModuleLike | null {
   try {
     const req = createRequire(import.meta.url);
-    const mod = req('node:sqlite') as NodeSqliteModuleLike;
+    const sqliteBuiltin = ['node', 'sqlite'].join(':');
+    const mod = req(sqliteBuiltin) as NodeSqliteModuleLike;
     if (mod && typeof mod.DatabaseSync === 'function') {
       return mod;
     }
@@ -103,7 +104,7 @@ function toValidMotionStyle(value: unknown): MotionStyle {
 
 export function resolveDatabasePath(
   requestedPath?: string,
-  env: NodeJS.ProcessEnv = process.env
+  env: Record<string, string | undefined> = process.env
 ): string {
   const raw = requestedPath?.trim() || env.LOCAL_DB_PATH?.trim() || '';
   if (raw === ':memory:') {
